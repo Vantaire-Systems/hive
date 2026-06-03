@@ -298,3 +298,107 @@ CREATE TABLE IF NOT EXISTS user_invitation (
 CREATE INDEX IF NOT EXISTS idx_invitation_email ON user_invitation(email);
 CREATE INDEX IF NOT EXISTS idx_invitation_company ON user_invitation(company_id);
 CREATE INDEX IF NOT EXISTS idx_invitation_token ON user_invitation(token);
+
+-- ── MULTI-LOCATION SUPPORT ──
+
+-- Add location support
+CREATE TABLE IF NOT EXISTS location (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    company_id UUID NOT NULL REFERENCES company(id) ON DELETE CASCADE,
+    name VARCHAR(255) NOT NULL,
+    address_line1 VARCHAR(255),
+    address_line2 VARCHAR(255),
+    city VARCHAR(100),
+    state VARCHAR(2) DEFAULT 'OK',
+    zip VARCHAR(10),
+    phone VARCHAR(20),
+    is_primary BOOLEAN DEFAULT false,
+    is_active BOOLEAN DEFAULT true,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_location_company ON location(company_id);
+
+-- Add location_id to transactions
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='transaction' AND column_name='location_id') THEN
+        ALTER TABLE "transaction" ADD COLUMN location_id UUID REFERENCES location(id);
+    END IF;
+END$$;
+
+-- Add location_id to inventory
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='product' AND column_name='location_id') THEN
+        ALTER TABLE product ADD COLUMN location_id UUID REFERENCES location(id);
+    END IF;
+END$$;
+
+-- Inventory transfers between locations
+CREATE TABLE IF NOT EXISTS inventory_transfer (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    company_id UUID NOT NULL REFERENCES company(id) ON DELETE CASCADE,
+    from_location_id UUID NOT NULL REFERENCES location(id),
+    to_location_id UUID NOT NULL REFERENCES location(id),
+    product_id UUID NOT NULL REFERENCES product(id),
+    quantity DECIMAL(10,3) NOT NULL,
+    status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'in_transit', 'completed', 'cancelled')),
+    requested_by UUID REFERENCES "user"(id),
+    approved_by UUID REFERENCES "user"(id),
+    completed_at TIMESTAMP WITH TIME ZONE,
+    notes TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_transfer_company ON inventory_transfer(company_id);
+CREATE INDEX IF NOT EXISTS idx_transfer_status ON inventory_transfer(status);
+
+-- ── SUBSCRIPTION BILLING ──
+
+CREATE TABLE IF NOT EXISTS subscription_invoice (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    company_id UUID NOT NULL REFERENCES company(id) ON DELETE CASCADE,
+    stripe_invoice_id VARCHAR(255) UNIQUE,
+    amount DECIMAL(10,2) NOT NULL DEFAULT 0,
+    status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'failed', 'void')),
+    period_start TIMESTAMP WITH TIME ZONE,
+    period_end TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_sub_invoice_company ON subscription_invoice(company_id);
+
+-- Notifications
+CREATE TABLE IF NOT EXISTS notification (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    company_id UUID NOT NULL REFERENCES company(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES "user"(id),
+    type VARCHAR(50) NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    message TEXT,
+    is_read BOOLEAN DEFAULT false,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_notification_company ON notification(company_id, is_read);
+
+-- Add subscription fields to company
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='company' AND column_name='stripe_customer_id') THEN
+        ALTER TABLE company ADD COLUMN stripe_customer_id VARCHAR(255);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='company' AND column_name='stripe_subscription_id') THEN
+        ALTER TABLE company ADD COLUMN stripe_subscription_id VARCHAR(255);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='company' AND column_name='subscription_status') THEN
+        ALTER TABLE company ADD COLUMN subscription_status VARCHAR(20) DEFAULT 'inactive';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='company' AND column_name='subscription_period_start') THEN
+        ALTER TABLE company ADD COLUMN subscription_period_start TIMESTAMP WITH TIME ZONE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='company' AND column_name='subscription_period_end') THEN
+        ALTER TABLE company ADD COLUMN subscription_period_end TIMESTAMP WITH TIME ZONE;
+    END IF;
+END$$;

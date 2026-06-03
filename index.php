@@ -13,6 +13,10 @@ use Hive\POS\Controller\DashboardController;
 use Hive\POS\Controller\InventoryController;
 use Hive\POS\Controller\BarcodeController;
 use Hive\POS\Controller\ComplianceController;
+use Hive\POS\Controller\PaymentController;
+use Hive\POS\Controller\LocationController;
+use Hive\POS\Controller\SubscriptionController;
+use Hive\POS\Controller\CatalogController;
 use Hive\POS\Middleware\AuthMiddleware;
 use Slim\Factory\AppFactory;
 
@@ -91,6 +95,26 @@ $group = $app->group('/api/v1', function ($group) {
     $group->get('/compliance/check-limits/{id}', [ComplianceController::class, 'checkLimits']);
     $group->get('/compliance/audit-log', [ComplianceController::class, 'auditLog']);
     $group->get('/compliance/metrc-status', [ComplianceController::class, 'metrcStatus']);
+    $group->post('/payments/intent', [PaymentController::class, 'createIntent']);
+    $group->post('/payments/confirm', [PaymentController::class, 'confirm']);
+    $group->post('/payments/refund/{id}', [PaymentController::class, 'refund']);
+    $group->get('/payments/reconciliation', [PaymentController::class, 'reconciliation']);
+    $group->get('/locations', [LocationController::class, 'list']);
+    $group->post('/locations', [LocationController::class, 'create']);
+    $group->post('/locations/transfer', [LocationController::class, 'transfer']);
+    $group->get('/locations/{id}/dashboard', [LocationController::class, 'locationDashboard']);
+    // Subscriptions
+    $group->get('/subscription/status', [SubscriptionController::class, 'status']);
+    $group->post('/subscription/create', [SubscriptionController::class, 'create']);
+    $group->post('/subscription/cancel', [SubscriptionController::class, 'cancel']);
+    $group->post('/subscription/update-payment', [SubscriptionController::class, 'updatePaymentMethod']);
+    // Catalog management
+    $group->put('/catalog/{id}/visibility', [CatalogController::class, 'updateVisibility']);
 })->add(AuthMiddleware::class);
+
+// Public routes (no auth)
+$app->get('/api/v1/catalog', [CatalogController::class, 'publicCatalog']);
+$app->get('/api/v1/catalog/{id}', [CatalogController::class, 'publicProduct']);
+$app->post('/api/v1/webhooks/stripe', [SubscriptionController::class, 'webhook']);
 
 $app->run();
