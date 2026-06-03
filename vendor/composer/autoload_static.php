@@ -38,9 +38,12 @@ class ComposerStaticInite2b1b22bcbd9b4b044f6580ae21b6b5a
             'PhpParser\\' => 10,
             'PhpOption\\' => 10,
         ),
+        'H' =>
+        array (
+            'Hive\\POS\\' => 9,
+        ),
         'G' =>
         array (
-            'GreenTrellis\\POS\\' => 17,
             'GrahamCampbell\\ResultType\\' => 26,
         ),
         'F' =>
@@ -107,7 +110,7 @@ class ComposerStaticInite2b1b22bcbd9b4b044f6580ae21b6b5a
         array (
             0 => __DIR__ . '/..' . '/phpoption/phpoption/src/PhpOption',
         ),
-        'GreenTrellis\\POS\\' =>
+        'Hive\\POS\\' =>
         array (
             0 => __DIR__ . '/../..' . '/src',
         ),

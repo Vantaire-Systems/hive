@@ -10,7 +10,7 @@ class Database {
     private static function parseEnv(): array
     {
         $env = [];
-        $file = dirname(__DIR__, 3) . '/.env';
+        $file = dirname(__DIR__, 2) . '/.env';
         if (file_exists($file)) {
             foreach (file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
                 $line = trim($line);
@@ -29,9 +29,9 @@ class Database {
     {
         if (self::$connection === null) {
             $env = self::parseEnv();
-            $dsn = $env['DB_DSN'] ?? getenv('DB_DSN') ?: 'pgsql:host=localhost;dbname=hive_main';
-            $user = $env['DB_USER'] ?? getenv('DB_USER') ?: 'greentrellis';
-            $pass = $env['DB_PASS'] ?? getenv('DB_PASS') ?: 'greentrellis';
+            $dsn = $env['DB_DSN'] ?? getenv('DB_DSN') ?: 'pgsql:host=hive-db;dbname=hive_main;port=5432';
+            $user = $env['DB_USER'] ?? getenv('DB_USER') ?: 'hive';
+            $pass = $env['DB_PASS'] ?? getenv('DB_PASS') ?: 'hive';
             try {
                 self::$connection = new PDO($dsn, $user, $pass, [
                     PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,

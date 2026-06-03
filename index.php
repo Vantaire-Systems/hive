@@ -11,6 +11,8 @@ use Hive\POS\Controller\ContactController;
 use Hive\POS\Controller\TransactionController;
 use Hive\POS\Controller\DashboardController;
 use Hive\POS\Controller\InventoryController;
+use Hive\POS\Controller\BarcodeController;
+use Hive\POS\Controller\ComplianceController;
 use Hive\POS\Middleware\AuthMiddleware;
 use Slim\Factory\AppFactory;
 
@@ -57,6 +59,8 @@ $app->get('/api/v1/health', function ($request, $response) {
 
 // Public routes
 $app->post('/api/v1/auth/login', [AuthController::class, 'login']);
+$app->post('/api/v1/auth/google', [AuthController::class, 'googleLogin']);
+$app->post('/api/v1/auth/register', [AuthController::class, 'register']);
 
 // Protected routes
 $group = $app->group('/api/v1', function ($group) {
@@ -75,10 +79,18 @@ $group = $app->group('/api/v1', function ($group) {
     $group->get('/transactions/{id}', [TransactionController::class, 'get']);
     $group->post('/transactions', [TransactionController::class, 'create']);
     $group->post('/transactions/{id}/void', [TransactionController::class, 'void']);
+    $group->get('/transactions/{id}/receipt', [TransactionController::class, 'receipt']);
+    $group->get('/barcode/lookup', [BarcodeController::class, 'lookup']);
+    $group->get('/barcode/generate/{id}', [BarcodeController::class, 'generate']);
     $group->post('/inventory/adjust', [InventoryController::class, 'adjust']);
     $group->get('/inventory/logs', [InventoryController::class, 'logs']);
     $group->get('/inventory/low-stock', [InventoryController::class, 'lowStock']);
     $group->get('/dashboard/summary', [DashboardController::class, 'summary']);
+    $group->post('/auth/invite', [AuthController::class, 'invite']);
+    $group->get('/compliance/omma-report', [ComplianceController::class, 'ommaReport']);
+    $group->get('/compliance/check-limits/{id}', [ComplianceController::class, 'checkLimits']);
+    $group->get('/compliance/audit-log', [ComplianceController::class, 'auditLog']);
+    $group->get('/compliance/metrc-status', [ComplianceController::class, 'metrcStatus']);
 })->add(AuthMiddleware::class);
 
 $app->run();

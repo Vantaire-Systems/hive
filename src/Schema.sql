@@ -266,3 +266,35 @@ END;
 $$ LANGUAGE plpgsql;
 
 CREATE SEQUENCE IF NOT EXISTS receipt_seq START 1;
+
+-- ── AUTH: Invitations + OAuth ──
+
+-- Add auth_provider column to users if not exists
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='user' AND column_name='auth_provider') THEN
+        ALTER TABLE "user" ADD COLUMN auth_provider VARCHAR(20) DEFAULT 'email';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='user' AND column_name='avatar_url') THEN
+        ALTER TABLE "user" ADD COLUMN avatar_url VARCHAR(500);
+    END IF;
+END$$;
+
+-- Invitations table
+CREATE TABLE IF NOT EXISTS user_invitation (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    company_id UUID NOT NULL REFERENCES company(id) ON DELETE CASCADE,
+    email VARCHAR(255) NOT NULL,
+    role VARCHAR(20) DEFAULT 'staff',
+    invited_by UUID REFERENCES "user"(id),
+    token VARCHAR(128) UNIQUE NOT NULL,
+    status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'expired', 'revoked')),
+    sent_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    accepted_at TIMESTAMP WITH TIME ZONE,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_invitation_email ON user_invitation(email);
+CREATE INDEX IF NOT EXISTS idx_invitation_company ON user_invitation(company_id);
+CREATE INDEX IF NOT EXISTS idx_invitation_token ON user_invitation(token);

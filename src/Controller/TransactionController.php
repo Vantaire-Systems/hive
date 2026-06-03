@@ -2,6 +2,7 @@
 declare(strict_types=1);
 namespace Hive\POS\Controller;
 use Hive\POS\Config\Database;
+use Hive\POS\Service\ReceiptService;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -69,9 +70,9 @@ class TransactionController
                 $taxTotal += $lineTotal * $product['tax_rate'];
             }
             $total = $subtotal + $taxTotal;
-            $receiptNumber = 'RCP-' . date('Ymd') . '-' . str_pad(random_int(0, 9999), 4, '0', STR_PAD_LEFT);
+            $receiptNumber = 'RCP-' . date('Ymd') . '-' . str_pad((string)random_int(0, 9999), 4, '0', STR_PAD_LEFT);
 
-            $txnId = Database::insert('"transaction"', [
+            $txnId = Database::insert('transaction', [
                 'company_id' => $cid, 'user_id' => $uid, 'contact_id' => $contactId,
                 'type' => 'sale', 'status' => 'completed', 'receipt_number' => $receiptNumber,
                 'subtotal' => $subtotal, 'tax_total' => $taxTotal, 'discount_total' => 0, 'total' => $total,
@@ -136,6 +137,31 @@ class TransactionController
         } catch (\Exception $e) {
             $db->rollBack();
             return $this->json($response, ['error' => $e->getMessage()], 500);
+        }
+    }
+
+    public function receipt(Request $request, Response $response, array $args): Response
+    {
+        $format = $request->getQueryParams()['format'] ?? 'json';
+        $service = new ReceiptService();
+
+        if ($format === 'pdf') {
+            try {
+                $pdf = $service->generatePDF($args['id']);
+                $response->getBody()->write($pdf);
+                return $response
+                    ->withHeader('Content-Type', 'application/pdf')
+                    ->withHeader('Content-Disposition', 'inline; filename="receipt.pdf"');
+            } catch (\Exception $e) {
+                return $this->json($response, ['error' => $e->getMessage()], 404);
+            }
+        }
+
+        try {
+            $data = $service->getReceiptText($args['id']);
+            return $this->json($response, $data);
+        } catch (\Exception $e) {
+            return $this->json($response, ['error' => $e->getMessage()], 404);
         }
     }
 }
