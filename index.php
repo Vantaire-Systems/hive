@@ -17,6 +17,7 @@ use Hive\POS\Controller\PaymentController;
 use Hive\POS\Controller\LocationController;
 use Hive\POS\Controller\SubscriptionController;
 use Hive\POS\Controller\CatalogController;
+use Hive\POS\Controller\CustomerController;
 use Hive\POS\Middleware\AuthMiddleware;
 use Slim\Factory\AppFactory;
 
@@ -108,6 +109,13 @@ $group = $app->group('/api/v1', function ($group) {
     $group->post('/subscription/create', [SubscriptionController::class, 'create']);
     $group->post('/subscription/cancel', [SubscriptionController::class, 'cancel']);
     $group->post('/subscription/update-payment', [SubscriptionController::class, 'updatePaymentMethod']);
+    // Customers + Loyalty
+    $group->get('/customers/{id}/profile', [CustomerController::class, 'profile']);
+    $group->post('/customers/{id}/points', [CustomerController::class, 'addPoints']);
+    $group->post('/customers/{id}/redeem', [CustomerController::class, 'redeemReward']);
+    $group->post('/customers/import', [CustomerController::class, 'import']);
+    $group->get('/loyalty/rewards', [CustomerController::class, 'listRewards']);
+    $group->post('/loyalty/rewards', [CustomerController::class, 'createReward']);
     // Catalog management
     $group->put('/catalog/{id}/visibility', [CatalogController::class, 'updateVisibility']);
 })->add(AuthMiddleware::class);
